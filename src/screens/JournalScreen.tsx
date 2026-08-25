@@ -297,8 +297,9 @@ export const JournalScreen = ({
                       onBarcodeScanned={scannerBusy ? undefined : handleBarcodeScanned}
                     />
                     <Text style={styles.scanHint}>
-                      Center the package QR or barcode inside the frame. Known product
-                      codes try a free lookup first, then fall back to the raw scan text.
+                      Center the package QR or barcode inside the frame. Scanned codes
+                      and readable text fill the meal locally so you can review, edit,
+                      and save them.
                     </Text>
                   </>
                 ) : (

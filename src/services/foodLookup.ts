@@ -1,3 +1,5 @@
+import { openFoodFactsLookupEnabled } from '../config/releaseCapabilities';
+
 type OpenFoodFactsResponse = {
   status?: number;
   product?: {
@@ -15,9 +17,32 @@ export type ScannedMealPrefill = {
   note?: string;
 };
 
+export type BarcodeLookupOptions = {
+  contactUserAgent: string;
+};
+
+export type MealPrefillLookupOverride = {
+  lookupEnabled: boolean;
+  contactUserAgent?: string;
+};
+
 const OPEN_FOOD_FACTS_API = 'https://world.openfoodfacts.org/api/v2/product';
+const OPEN_FOOD_FACTS_FIELDS =
+  'product_name,brands,quantity,serving_size,nutriments';
+const CONTACT_EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
+const CONTACT_URL = /https?:\/\/\S+/i;
 
 const isLikelyProductBarcode = (value: string) => /^\d{8,14}$/.test(value);
+
+const hasContactUserAgent = (value: string | undefined) => {
+  const trimmed = value?.trim() ?? '';
+
+  if (!trimmed) {
+    return false;
+  }
+
+  return CONTACT_EMAIL.test(trimmed) || CONTACT_URL.test(trimmed);
+};
 
 const asFiniteNumber = (value: unknown) => {
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -96,9 +121,62 @@ const buildFallbackPrefill = (data: string, type: string): ScannedMealPrefill =>
   };
 };
 
+export const lookupProductFromBarcode = async (
+  barcode: string,
+  options: BarcodeLookupOptions,
+): Promise<ScannedMealPrefill | null> => {
+  if (!isLikelyProductBarcode(barcode) || !hasContactUserAgent(options.contactUserAgent)) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(
+      `${OPEN_FOOD_FACTS_API}/${encodeURIComponent(barcode)}.json?fields=${OPEN_FOOD_FACTS_FIELDS}`,
+      {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': options.contactUserAgent.trim(),
+        },
+      },
+    );
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const payload = (await response.json()) as OpenFoodFactsResponse;
+    const product = payload.product;
+    const productName = product?.product_name?.trim();
+
+    if (!productName) {
+      return null;
+    }
+
+    const calories = getCaloriesFromProduct(product);
+    const brand = product?.brands?.trim();
+    const quantity = product?.quantity?.trim();
+    const noteParts = [
+      brand ? `Brand: ${brand}.` : null,
+      quantity ? `Pack: ${quantity}.` : null,
+      calories.noteSuffix ?? null,
+      `Barcode: ${barcode}.`,
+      'Product data from Open Food Facts.',
+    ].filter((part): part is string => Boolean(part));
+
+    return {
+      name: productName,
+      calories: calories.calories,
+      note: noteParts.join(' '),
+    };
+  } catch {
+    return null;
+  }
+};
+
 export const getMealPrefillFromScan = async (
   rawData: string,
   rawType: string,
+  override?: MealPrefillLookupOverride,
 ): Promise<ScannedMealPrefill> => {
   const data = rawData.trim();
   const type = rawType.trim() || 'code';
@@ -110,50 +188,16 @@ export const getMealPrefillFromScan = async (
     };
   }
 
-  if (!isLikelyProductBarcode(data)) {
-    return buildFallbackPrefill(data, type);
+  const lookupEnabled = override?.lookupEnabled ?? openFoodFactsLookupEnabled;
+  const localFallback = buildFallbackPrefill(data, type);
+
+  if (!isLikelyProductBarcode(data) || !lookupEnabled) {
+    return localFallback;
   }
 
-  try {
-    const response = await fetch(
-      `${OPEN_FOOD_FACTS_API}/${encodeURIComponent(
-        data,
-      )}.json?fields=product_name,brands,quantity,serving_size,nutriments`,
-      {
-        headers: {
-          Accept: 'application/json',
-        },
-      },
-    );
+  const lookedUp = await lookupProductFromBarcode(data, {
+    contactUserAgent: override?.contactUserAgent ?? '',
+  });
 
-    if (!response.ok) {
-      return buildFallbackPrefill(data, type);
-    }
-
-    const payload = (await response.json()) as OpenFoodFactsResponse;
-    const product = payload.product;
-    const productName = product?.product_name?.trim();
-
-    if (!productName) {
-      return buildFallbackPrefill(data, type);
-    }
-
-    const calories = getCaloriesFromProduct(product);
-    const brand = product?.brands?.trim();
-    const quantity = product?.quantity?.trim();
-    const noteParts = [
-      brand ? `Brand: ${brand}.` : null,
-      quantity ? `Pack: ${quantity}.` : null,
-      calories.noteSuffix ?? null,
-      `Barcode: ${data}.`,
-    ].filter((part): part is string => Boolean(part));
-
-    return {
-      name: productName,
-      calories: calories.calories,
-      note: noteParts.join(' '),
-    };
-  } catch {
-    return buildFallbackPrefill(data, type);
-  }
+  return lookedUp ?? localFallback;
 };
