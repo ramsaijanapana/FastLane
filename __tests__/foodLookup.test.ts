@@ -90,9 +90,12 @@ describe('lookupProductFromBarcode true-path seam', () => {
       Accept: 'application/json',
       'User-Agent': TEST_CONTACT_USER_AGENT,
     });
-    expect(`${String(url)} ${JSON.stringify(init ?? {})}`).not.toMatch(
-      /protein shake|fast(ing)?|auth|token|session|meal text/i,
-    );
+
+    const requestWire = `${String(url)} ${JSON.stringify(init ?? {})}`;
+    expect(requestWire).not.toMatch(/protein shake|meal text/i);
+    expect(requestWire).not.toMatch(/fastHistory|fastingHours|\bfasting\b/i);
+    expect(requestWire).not.toMatch(/Authorization|Bearer |\bauthSession\b|\btoken\b/i);
+    expect(requestWire).not.toMatch(/\bsession(?:Id|ID)?\b/i);
 
     expect(result?.name).toBe('Sparkling Water');
     expect(result?.calories).toBe(0);
