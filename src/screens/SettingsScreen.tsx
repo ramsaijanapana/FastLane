@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -19,6 +20,11 @@ import {
   shouldShowAccountAuthForms,
   shouldShowApiEndpoint,
 } from '../config/cloudUi';
+import {
+  privacyPolicyUrl,
+  termsOfUseUrl,
+  visibleLegalLinks,
+} from '../config/legalLinks';
 import {
   persistableRemindersEnabled,
   remindersAvailableOnThisPlatform,
@@ -67,6 +73,10 @@ const panelOptions: { key: SettingsPanel; label: string }[] = [
   { key: 'appearance', label: 'Appearance' },
   { key: 'goals', label: 'Goals' },
 ];
+
+function openValidatedLegalUrl(url: string) {
+  void Linking.openURL(url).catch(() => undefined);
+}
 
 export const SettingsScreen = ({
   settings,
@@ -140,6 +150,10 @@ export const SettingsScreen = ({
     remindersEnabled,
     reminderPlatform,
   );
+  const legalLinks = visibleLegalLinks({
+    privacyPolicyUrl,
+    termsOfUseUrl,
+  });
 
   const handleSave = async () => {
     const nextWaterGoal = Number.parseInt(dailyWaterGoalMl, 10);
@@ -301,6 +315,21 @@ export const SettingsScreen = ({
               <Text style={styles.note}>{medicalDisclaimer}</Text>
               <Text style={styles.note}>{nutritionDisclaimer}</Text>
               <Text style={styles.syncStatus}>{syncStatus}</Text>
+              {legalLinks.length > 0 ? (
+                <>
+                  <Text style={styles.sectionTitle}>Legal</Text>
+                  <View style={styles.row}>
+                    {legalLinks.map((link) => (
+                      <ActionButton
+                        key={link.label}
+                        label={link.label}
+                        onPress={() => openValidatedLegalUrl(link.url)}
+                        tone="secondary"
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : null}
             </View>
 
             <View style={styles.panelColumn}>
