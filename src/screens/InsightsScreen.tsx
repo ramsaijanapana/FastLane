@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { nutritionDisclaimer } from '../copy/disclaimers';
 import { ThemePalette, useTheme } from '../theme';
 import type { DailySummary, UserSettings } from '../types';
 import { formatHours, formatMl, formatShortDate } from '../utils';
@@ -88,6 +89,8 @@ export const InsightsScreen = ({
           />
           <InsightStat value={`${waterGoalHitDays}/7`} label="water-goal days" />
         </View>
+
+        <Text style={styles.chartSummary}>{nutritionDisclaimer}</Text>
 
         {isCompact ? (
           <View style={styles.panelSwitchRow}>

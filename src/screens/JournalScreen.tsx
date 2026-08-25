@@ -9,6 +9,7 @@ import {
 import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'expo-camera';
 
 import { TARGET_OPTIONS, WATER_PRESETS } from '../constants';
+import { nutritionDisclaimer } from '../copy/disclaimers';
 import { estimateMealFromWords } from '../services/foodEstimate';
 import { getMealPrefillFromScan } from '../services/foodLookup';
 import { ThemePalette, useTheme } from '../theme';
@@ -330,6 +331,7 @@ export const JournalScreen = ({
               Type plain words like `2 eggs and toast` or `large latte`, then estimate
               or log directly.
             </Text>
+            <Text style={styles.assistHint}>{nutritionDisclaimer}</Text>
             <TextInput
               value={mealName}
               onChangeText={setMealName}

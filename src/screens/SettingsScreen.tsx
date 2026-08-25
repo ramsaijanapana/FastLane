@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { TARGET_OPTIONS } from '../constants';
+import { medicalDisclaimer, nutritionDisclaimer } from '../copy/disclaimers';
 import { apiBaseUrl } from '../services/api';
 import { cloudAccountsEnabled } from '../config/releaseCapabilities';
 import {
@@ -281,6 +282,8 @@ export const SettingsScreen = ({
                   </Text>
                 </>
               )}
+              <Text style={styles.note}>{medicalDisclaimer}</Text>
+              <Text style={styles.note}>{nutritionDisclaimer}</Text>
               <Text style={styles.syncStatus}>{syncStatus}</Text>
             </View>
 

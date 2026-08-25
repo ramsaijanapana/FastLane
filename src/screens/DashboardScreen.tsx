@@ -14,6 +14,7 @@ import Svg, { Path } from 'react-native-svg';
 import type { ViewStyle } from 'react-native';
 
 import { FASTING_STAGES, TARGET_OPTIONS, WATER_PRESETS } from '../constants';
+import { medicalDisclaimer } from '../copy/disclaimers';
 import { ThemePalette, useTheme } from '../theme';
 import type {
   FastSession,
@@ -421,6 +422,7 @@ export const DashboardScreen = ({
           subtitle="Quick actions, stage overview, and direct links into the deeper views."
           style={styles.homeSurface}
         >
+          <Text style={styles.helperText}>{medicalDisclaimer}</Text>
           <View style={[styles.homeShell, !isCompact && styles.homeShellWide]}>
             <View style={styles.homeLeadColumn}>
               <Text style={styles.timerLabel}>
