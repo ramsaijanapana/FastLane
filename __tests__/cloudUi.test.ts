@@ -5,6 +5,7 @@ import {
   shouldAllowCloudPull,
   shouldAllowCloudPush,
   shouldRestoreCloudSession,
+  settingsPanelChipLabel,
   shouldShowAccountAuthForms,
   shouldShowApiEndpoint,
   shouldShowSocialToolbar,
@@ -38,6 +39,8 @@ describe('cloudUi predicates when cloud accounts are disabled', () => {
     expect(deviceStatusLabel(false)).not.toBe('Cloud On');
     expect(primarySettingsTabLabel(false)).toBe('Settings');
     expect(primarySettingsTabLabel(false)).not.toBe('Account');
+    expect(settingsPanelChipLabel(false)).toBe('Device');
+    expect(settingsPanelChipLabel(false)).not.toBe('Account');
   });
 });
 
@@ -51,6 +54,7 @@ describe('cloudUi predicates when cloud accounts are enabled', () => {
     expect(shouldShowApiEndpoint(true)).toBe(true);
     expect(deviceStatusLabel(true)).toBe('Cloud On');
     expect(primarySettingsTabLabel(true)).toBe('Account');
+    expect(settingsPanelChipLabel(true)).toBe('Account');
 
     expect(cloudAccountsEnabled).toBe(false);
   });

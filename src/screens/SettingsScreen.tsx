@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -10,6 +11,12 @@ import {
 
 import { TARGET_OPTIONS } from '../constants';
 import { apiBaseUrl } from '../services/api';
+import { cloudAccountsEnabled } from '../config/releaseCapabilities';
+import {
+  settingsPanelChipLabel,
+  shouldShowAccountAuthForms,
+  shouldShowApiEndpoint,
+} from '../config/cloudUi';
 import { resolveTheme, themeOptions, ThemePalette, useTheme } from '../theme';
 import type {
   AuthSession,
@@ -49,7 +56,7 @@ const toneOptions: { value: CoachingTone; label: string }[] = [
 ];
 
 const panelOptions: { key: SettingsPanel; label: string }[] = [
-  { key: 'account', label: 'Account' },
+  { key: 'account', label: settingsPanelChipLabel(cloudAccountsEnabled) },
   { key: 'appearance', label: 'Appearance' },
   { key: 'goals', label: 'Goals' },
 ];
@@ -152,9 +159,13 @@ export const SettingsScreen = ({
   };
 
   return (
-    <View style={styles.wrap}>
+    <ScrollView
+      style={styles.wrap}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+    >
       <SectionCard
-        title="Account"
+        title={settingsPanelChipLabel(cloudAccountsEnabled)}
         subtitle="Compact settings with one active panel at a time."
         style={styles.mainCard}
       >
@@ -173,90 +184,101 @@ export const SettingsScreen = ({
         {activePanel === 'account' ? (
           <View style={[styles.panelContent, !isCompact && styles.panelContentWide]}>
             <View style={styles.panelColumn}>
-              <Text style={styles.sectionTitle}>
-                {authSession ? 'Cloud Sync Connected' : 'Sign In For Sync'}
-              </Text>
-              {authSession ? (
+              {shouldShowAccountAuthForms(cloudAccountsEnabled) ? (
                 <>
-                  <Text style={styles.note}>Signed in as {authIdentity}</Text>
-                  <View style={styles.row}>
-                    <ActionButton
-                      label={authBusy ? 'Pulling...' : 'Pull Latest'}
-                      onPress={onPullSync}
-                      tone="secondary"
-                      disabled={authBusy}
-                    />
-                    <ActionButton
-                      label={authBusy ? 'Pushing...' : 'Push Current'}
-                      onPress={onPushSync}
-                      disabled={authBusy}
-                    />
-                    <ActionButton
-                      label="Sign Out"
-                      onPress={onLogout}
-                      tone="danger"
-                      disabled={authBusy}
-                    />
-                  </View>
+                  <Text style={styles.sectionTitle}>
+                    {authSession ? 'Cloud Sync Connected' : 'Sign In For Sync'}
+                  </Text>
+                  {authSession ? (
+                    <>
+                      <Text style={styles.note}>Signed in as {authIdentity}</Text>
+                      <View style={styles.row}>
+                        <ActionButton
+                          label={authBusy ? 'Pulling...' : 'Pull Latest'}
+                          onPress={onPullSync}
+                          tone="secondary"
+                          disabled={authBusy}
+                        />
+                        <ActionButton
+                          label={authBusy ? 'Pushing...' : 'Push Current'}
+                          onPress={onPushSync}
+                          disabled={authBusy}
+                        />
+                        <ActionButton
+                          label="Sign Out"
+                          onPress={onLogout}
+                          tone="danger"
+                          disabled={authBusy}
+                        />
+                      </View>
+                    </>
+                  ) : (
+                    <>
+                      <View style={styles.row}>
+                        <ActionButton
+                          label={authBusy ? 'Opening...' : 'Google'}
+                          onPress={() => onSocialLogin('google')}
+                          disabled={authBusy}
+                        />
+                        <ActionButton
+                          label={authBusy ? 'Opening...' : 'Facebook'}
+                          onPress={() => onSocialLogin('facebook')}
+                          tone="secondary"
+                          disabled={authBusy}
+                        />
+                      </View>
+                      <TextInput
+                        value={name}
+                        onChangeText={setName}
+                        placeholder="Name"
+                        placeholderTextColor={palette.textMuted}
+                        style={styles.input}
+                      />
+                      <TextInput
+                        value={email}
+                        onChangeText={setEmail}
+                        placeholder="Email"
+                        placeholderTextColor={palette.textMuted}
+                        autoCapitalize="none"
+                        keyboardType="email-address"
+                        style={styles.input}
+                      />
+                      <TextInput
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder="Password"
+                        placeholderTextColor={palette.textMuted}
+                        secureTextEntry
+                        style={styles.input}
+                      />
+                      <View style={styles.row}>
+                        <ActionButton
+                          label={authBusy ? 'Signing in...' : 'Sign In'}
+                          onPress={() => onLogin({ email: email.trim(), password })}
+                          disabled={authBusy || !email.trim() || !password}
+                        />
+                        <ActionButton
+                          label={authBusy ? 'Creating...' : 'Register'}
+                          onPress={() =>
+                            onRegister({
+                              email: email.trim(),
+                              password,
+                              name: name.trim() || displayName.trim() || 'Tracker',
+                            })
+                          }
+                          tone="secondary"
+                          disabled={authBusy || !email.trim() || !password}
+                        />
+                      </View>
+                    </>
+                  )}
                 </>
               ) : (
                 <>
-                  <View style={styles.row}>
-                    <ActionButton
-                      label={authBusy ? 'Opening...' : 'Google'}
-                      onPress={() => onSocialLogin('google')}
-                      disabled={authBusy}
-                    />
-                    <ActionButton
-                      label={authBusy ? 'Opening...' : 'Facebook'}
-                      onPress={() => onSocialLogin('facebook')}
-                      tone="secondary"
-                      disabled={authBusy}
-                    />
-                  </View>
-                  <TextInput
-                    value={name}
-                    onChangeText={setName}
-                    placeholder="Name"
-                    placeholderTextColor={palette.textMuted}
-                    style={styles.input}
-                  />
-                  <TextInput
-                    value={email}
-                    onChangeText={setEmail}
-                    placeholder="Email"
-                    placeholderTextColor={palette.textMuted}
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    style={styles.input}
-                  />
-                  <TextInput
-                    value={password}
-                    onChangeText={setPassword}
-                    placeholder="Password"
-                    placeholderTextColor={palette.textMuted}
-                    secureTextEntry
-                    style={styles.input}
-                  />
-                  <View style={styles.row}>
-                    <ActionButton
-                      label={authBusy ? 'Signing in...' : 'Sign In'}
-                      onPress={() => onLogin({ email: email.trim(), password })}
-                      disabled={authBusy || !email.trim() || !password}
-                    />
-                    <ActionButton
-                      label={authBusy ? 'Creating...' : 'Register'}
-                      onPress={() =>
-                        onRegister({
-                          email: email.trim(),
-                          password,
-                          name: name.trim() || displayName.trim() || 'Tracker',
-                        })
-                      }
-                      tone="secondary"
-                      disabled={authBusy || !email.trim() || !password}
-                    />
-                  </View>
+                  <Text style={styles.sectionTitle}>On this device</Text>
+                  <Text style={styles.note}>
+                    Tracking stays on this device. Cloud sync is not offered.
+                  </Text>
                 </>
               )}
               <Text style={styles.syncStatus}>{syncStatus}</Text>
@@ -272,10 +294,14 @@ export const SettingsScreen = ({
                   tone="secondary"
                 />
               </View>
-              <Text style={styles.note}>
-                Auth uses secure storage on native and AsyncStorage on web.
-              </Text>
-              <Text style={styles.apiNote}>API endpoint: {apiBaseUrl}</Text>
+              {shouldShowApiEndpoint(cloudAccountsEnabled) ? (
+                <>
+                  <Text style={styles.note}>
+                    Auth uses secure storage on native and AsyncStorage on web.
+                  </Text>
+                  <Text style={styles.apiNote}>API endpoint: {apiBaseUrl}</Text>
+                </>
+              ) : null}
             </View>
           </View>
         ) : null}
@@ -429,7 +455,7 @@ export const SettingsScreen = ({
           </View>
         ) : null}
       </SectionCard>
-    </View>
+    </ScrollView>
   );
 };
 
@@ -439,8 +465,10 @@ const createStyles = (palette: ThemePalette) =>
       flex: 1,
       minHeight: 0,
     },
+    scrollContent: {
+      paddingBottom: 24,
+    },
     mainCard: {
-      flex: 1,
       minHeight: 0,
     },
     panelTabs: {

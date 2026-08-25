@@ -63,7 +63,15 @@ import {
 import { exportBackup, importBackup } from './services/backup';
 import { pulsePrimary, pulseSuccess } from './services/haptics';
 import { syncReminderSchedule } from './services/notifications';
-import { startSocialLogin } from './services/socialAuth';
+import { cloudAccountsEnabled } from './config/releaseCapabilities';
+import {
+  deviceStatusLabel,
+  primarySettingsTabLabel,
+  shouldAllowCloudPull,
+  shouldAllowCloudPush,
+  shouldRestoreCloudSession,
+  shouldShowSocialToolbar,
+} from './config/cloudUi';
 
 type MealDraft = {
   name: string;
@@ -75,7 +83,7 @@ const tabs: { key: TabKey; label: string }[] = [
   { key: 'dashboard', label: 'Dashboard' },
   { key: 'journal', label: 'Journal' },
   { key: 'insights', label: 'Insights' },
-  { key: 'settings', label: 'Account' },
+  { key: 'settings', label: primarySettingsTabLabel(cloudAccountsEnabled) },
 ];
 
 const authProviderLabels = {
@@ -158,14 +166,23 @@ export const AppShell = () => {
           );
         }
 
-        if (savedSession) {
+        if (
+          shouldRestoreCloudSession(cloudAccountsEnabled, Boolean(savedSession)) &&
+          savedSession
+        ) {
           setAuthSession(savedSession);
           setSyncStatus(`Signed in as ${getAuthIdentity(savedSession)}`);
         } else {
+          if (!cloudAccountsEnabled) {
+            await clearAuthSession();
+          }
           setCloudReady(true);
         }
       } catch (error) {
         console.warn('Unable to restore app state', error);
+        if (!cloudAccountsEnabled) {
+          await clearAuthSession().catch(() => undefined);
+        }
       } finally {
         setReady(true);
       }
@@ -197,7 +214,18 @@ export const AppShell = () => {
   }, [appState.settings.themeKey, setThemeKey]);
 
   useEffect(() => {
-    if (!ready || !authSession || !cloudReady) {
+    if (
+      !shouldAllowCloudPush(
+        cloudAccountsEnabled,
+        ready,
+        Boolean(authSession),
+        cloudReady,
+      )
+    ) {
+      return;
+    }
+
+    if (!authSession) {
       return;
     }
 
@@ -218,7 +246,11 @@ export const AppShell = () => {
   }, [appState.lastUpdatedAt, authSession, cloudReady, ready]);
 
   useEffect(() => {
-    if (!ready || !authSession) {
+    if (!shouldAllowCloudPull(cloudAccountsEnabled, ready, Boolean(authSession))) {
+      return;
+    }
+
+    if (!authSession) {
       return;
     }
 
@@ -610,9 +642,14 @@ export const AppShell = () => {
   };
 
   const handleSocialLogin = async (provider: SocialAuthProvider) => {
+    if (!cloudAccountsEnabled) {
+      return;
+    }
+
     setAuthBusy(true);
 
     try {
+      const { startSocialLogin } = await import('./services/socialAuth');
       const session = await startSocialLogin(provider);
 
       if (!session) {
@@ -755,14 +792,14 @@ export const AppShell = () => {
             <View style={styles.statusGroup}>
               <View style={styles.statusPill}>
                 <Text style={styles.statusPillText}>
-                  {authSession ? 'Cloud On' : 'Offline'}
+                  {deviceStatusLabel(cloudAccountsEnabled)}
                 </Text>
               </View>
               <View style={styles.themePill}>
                 <Text style={styles.themePillText}>{currentThemeLabel}</Text>
               </View>
               <ActionButton
-                label={authSession ? 'Account' : 'Sign In'}
+                label={primarySettingsTabLabel(cloudAccountsEnabled)}
                 onPress={() => setSelectedTab('settings')}
                 tone="secondary"
               />
@@ -794,29 +831,31 @@ export const AppShell = () => {
             <Text numberOfLines={1} style={styles.toolbarStatus}>
               {syncStatus}
             </Text>
-            <View style={styles.toolbarActionRow}>
-              {!authSession ? (
-                <>
+            {shouldShowSocialToolbar(cloudAccountsEnabled) ? (
+              <View style={styles.toolbarActionRow}>
+                {!authSession ? (
+                  <>
+                    <ActionButton
+                      label={authBusy ? 'Opening...' : 'Google'}
+                      onPress={() => handleSocialLogin('google')}
+                      disabled={authBusy}
+                    />
+                    <ActionButton
+                      label={authBusy ? 'Opening...' : 'Facebook'}
+                      onPress={() => handleSocialLogin('facebook')}
+                      tone="secondary"
+                      disabled={authBusy}
+                    />
+                  </>
+                ) : (
                   <ActionButton
-                    label={authBusy ? 'Opening...' : 'Google'}
-                    onPress={() => handleSocialLogin('google')}
+                    label={authBusy ? 'Syncing...' : 'Push Sync'}
+                    onPress={handlePushSync}
                     disabled={authBusy}
                   />
-                  <ActionButton
-                    label={authBusy ? 'Opening...' : 'Facebook'}
-                    onPress={() => handleSocialLogin('facebook')}
-                    tone="secondary"
-                    disabled={authBusy}
-                  />
-                </>
-              ) : (
-                <ActionButton
-                  label={authBusy ? 'Syncing...' : 'Push Sync'}
-                  onPress={handlePushSync}
-                  disabled={authBusy}
-                />
-              )}
-            </View>
+                )}
+              </View>
+            ) : null}
           </View>
         </View>
 

@@ -54,3 +54,9 @@ export function primarySettingsTabLabel(
 ): 'Settings' | 'Account' {
   return cloudAccountsEnabled ? 'Account' : 'Settings';
 }
+
+export function settingsPanelChipLabel(
+  cloudAccountsEnabled: boolean,
+): 'Device' | 'Account' {
+  return cloudAccountsEnabled ? 'Account' : 'Device';
+}
