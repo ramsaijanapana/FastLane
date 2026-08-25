@@ -35,6 +35,12 @@ describe('renderableLegalUrl', () => {
   it('returns the trimmed absolute HTTPS URL when it has a hostname', () => {
     expect(renderableLegalUrl(TEST_PRIVACY_URL)).toBe(TEST_PRIVACY_URL);
     expect(renderableLegalUrl(`  ${TEST_PRIVACY_URL}  `)).toBe(TEST_PRIVACY_URL);
+    expect(renderableLegalUrl('HTTPS://example.com/privacy')).toBe(
+      'HTTPS://example.com/privacy',
+    );
+    expect(renderableLegalUrl('https://user:pass@example.com/privacy')).toBe(
+      'https://user:pass@example.com/privacy',
+    );
   });
 
   it('rejects empty and whitespace values without throwing', () => {
@@ -63,6 +69,17 @@ describe('renderableLegalUrl', () => {
     expect(renderableLegalUrl('https:///privacy')).toBeNull();
     expect(renderableLegalUrl('https://user@')).toBeNull();
     expect(renderableLegalUrl('https://user:pass@')).toBeNull();
+  });
+
+  it('rejects collapsed-slash and backslash authorities that WHATWG would rewrite', () => {
+    expect(renderableLegalUrl('https:///privacy')).toBeNull();
+    expect(renderableLegalUrl('https:////example.com/privacy')).toBeNull();
+    expect(renderableLegalUrl('HTTPS:///privacy')).toBeNull();
+    expect(renderableLegalUrl('https:\\privacy')).toBeNull();
+    expect(renderableLegalUrl('https:\\\\privacy')).toBeNull();
+    expect(renderableLegalUrl('https://\\privacy')).toBeNull();
+    expect(renderableLegalUrl('https://\\example.com/privacy')).toBeNull();
+    expect(renderableLegalUrl('https:\\example.com/privacy')).toBeNull();
   });
 
   it('rejects non-string-like input without throwing', () => {
