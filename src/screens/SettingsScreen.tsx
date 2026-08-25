@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +19,11 @@ import {
   shouldShowAccountAuthForms,
   shouldShowApiEndpoint,
 } from '../config/cloudUi';
+import {
+  persistableRemindersEnabled,
+  remindersAvailableOnThisPlatform,
+  remindersUnsupportedCopy,
+} from '../config/remindersSupport';
 import { resolveTheme, themeOptions, ThemePalette, useTheme } from '../theme';
 import type {
   AuthSession,
@@ -128,6 +134,13 @@ export const SettingsScreen = ({
     previewThemeKey(themeKey);
   }, [themeKey, previewThemeKey]);
 
+  const reminderPlatform = Platform.OS;
+  const remindersSupported = remindersAvailableOnThisPlatform(reminderPlatform);
+  const effectiveRemindersEnabled = persistableRemindersEnabled(
+    remindersEnabled,
+    reminderPlatform,
+  );
+
   const handleSave = async () => {
     const nextWaterGoal = Number.parseInt(dailyWaterGoalMl, 10);
     const nextCalorieGoal = Number.parseInt(dailyCalorieGoal, 10);
@@ -150,7 +163,10 @@ export const SettingsScreen = ({
           : settings.weeklyFastGoal,
       coachingTone,
       themeKey,
-      remindersEnabled,
+      remindersEnabled: persistableRemindersEnabled(
+        remindersEnabled,
+        reminderPlatform,
+      ),
       reminderHour,
     });
   };
@@ -402,17 +418,19 @@ export const SettingsScreen = ({
                 <ChipButton
                   label="Off"
                   onPress={() => setRemindersEnabled(false)}
-                  selected={!remindersEnabled}
+                  selected={!effectiveRemindersEnabled}
                   accent={palette.red}
                 />
-                <ChipButton
-                  label="On"
-                  onPress={() => setRemindersEnabled(true)}
-                  selected={remindersEnabled}
-                  accent={palette.teal}
-                />
+                {remindersSupported ? (
+                  <ChipButton
+                    label="On"
+                    onPress={() => setRemindersEnabled(true)}
+                    selected={effectiveRemindersEnabled}
+                    accent={palette.teal}
+                  />
+                ) : null}
               </View>
-              {remindersEnabled ? (
+              {remindersSupported && effectiveRemindersEnabled ? (
                 <View style={styles.row}>
                   {[8, 12, 18, 21].map((hour) => (
                     <ChipButton
@@ -425,6 +443,9 @@ export const SettingsScreen = ({
                   ))}
                 </View>
               ) : null}
+              {remindersSupported ? null : (
+                <Text style={styles.note}>{remindersUnsupportedCopy}</Text>
+              )}
             </View>
 
             <View style={[styles.row, styles.goalInputRow]}>
