@@ -10,6 +10,12 @@ import { CameraView, type BarcodeScanningResult, useCameraPermissions } from 'ex
 
 import { TARGET_OPTIONS, WATER_PRESETS } from '../constants';
 import { nutritionDisclaimer } from '../copy/disclaimers';
+import {
+  confirmDestructiveEdit,
+  fastDeleteConfirmSpec,
+  mealDeleteConfirmSpec,
+  waterDeleteConfirmSpec,
+} from '../services/destructiveConfirm';
 import { estimateMealFromWords } from '../services/foodEstimate';
 import { getMealPrefillFromScan } from '../services/foodLookup';
 import { ThemePalette, useTheme } from '../theme';
@@ -402,7 +408,11 @@ export const JournalScreen = ({
                     />
                     <ActionButton
                       label="Delete"
-                      onPress={() => onDeleteMeal(meal.id)}
+                      onPress={() =>
+                        confirmDestructiveEdit(mealDeleteConfirmSpec(), () =>
+                          onDeleteMeal(meal.id),
+                        )
+                      }
                       tone="danger"
                     />
                   </View>
@@ -452,7 +462,11 @@ export const JournalScreen = ({
                   </View>
                   <ActionButton
                     label="Delete"
-                    onPress={() => onDeleteWater(entry.id)}
+                    onPress={() =>
+                      confirmDestructiveEdit(waterDeleteConfirmSpec(), () =>
+                        onDeleteWater(entry.id),
+                      )
+                    }
                     tone="danger"
                   />
                 </View>
@@ -526,7 +540,11 @@ export const JournalScreen = ({
                       />
                       <ActionButton
                         label="Delete"
-                        onPress={() => onDeleteFast(session.id)}
+                        onPress={() =>
+                          confirmDestructiveEdit(fastDeleteConfirmSpec(), () =>
+                            onDeleteFast(session.id),
+                          )
+                        }
                         tone="danger"
                       />
                     </View>

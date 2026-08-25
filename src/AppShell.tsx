@@ -61,6 +61,10 @@ import {
   registerAccount,
 } from './services/api';
 import { exportBackup, importBackup } from './services/backup';
+import {
+  backupImportConfirmSpec,
+  confirmDestructiveEdit,
+} from './services/destructiveConfirm';
 import { pulsePrimary, pulseSuccess } from './services/haptics';
 import { syncReminderSchedule } from './services/notifications';
 import { cloudAccountsEnabled } from './config/releaseCapabilities';
@@ -736,13 +740,15 @@ export const AppShell = () => {
       }
 
       const importedState = migrateAppState(raw);
-      setAppState(importedState);
-      setSelectedTarget(
-        importedState.activeFast?.targetHours ??
-          importedState.settings.defaultFastGoalHours,
-      );
-      setSyncStatus('Backup imported into local state.');
-      pulseSuccess();
+      confirmDestructiveEdit(backupImportConfirmSpec(), () => {
+        setAppState(importedState);
+        setSelectedTarget(
+          importedState.activeFast?.targetHours ??
+            importedState.settings.defaultFastGoalHours,
+        );
+        setSyncStatus('Backup imported into local state.');
+        pulseSuccess();
+      });
     } catch (error) {
       setSyncStatus(`Import failed: ${String(error)}`);
     }
