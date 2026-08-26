@@ -2,6 +2,7 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_STATE,
   FASTING_STAGES,
+  STORAGE_KEY,
   TARGET_OPTIONS,
 } from './constants';
 import type {
@@ -535,3 +536,36 @@ export const stampState = <T extends AppState>(state: T): T => ({
   ...state,
   lastUpdatedAt: Date.now(),
 });
+
+export const createDefaultAppState = (now = Date.now()): AppState => ({
+  activeFast: null,
+  fastHistory: [],
+  meals: [],
+  waterEntries: [],
+  xp: 0,
+  settings: { ...DEFAULT_SETTINGS },
+  lastUpdatedAt: now,
+});
+
+export const localResetConfirmSpec = () => ({
+  title: 'Clear data on this device?',
+  message:
+    'This resets display name, goals, theme, and all tracking stored on this device to defaults. This cannot be undone.',
+  cancelLabel: 'Cancel',
+  confirmLabel: 'Clear data',
+});
+
+export type LocalStateStorage = {
+  removeItem: (key: string) => Promise<void>;
+  setItem: (key: string, value: string) => Promise<void>;
+};
+
+export const resetLocalAppState = async (
+  storage: LocalStateStorage,
+  nextState: AppState = createDefaultAppState(),
+): Promise<AppState> => {
+  const payload = JSON.stringify(nextState);
+  await storage.removeItem(STORAGE_KEY);
+  await storage.setItem(STORAGE_KEY, payload);
+  return nextState;
+};

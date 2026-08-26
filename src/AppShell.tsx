@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -33,6 +33,7 @@ import type {
 } from './types';
 import {
   calculateStreak,
+  createDefaultAppState,
   getAverageFastHours,
   getBadges,
   getCompletedFastHours,
@@ -45,7 +46,9 @@ import {
   getStartOfDay,
   getWaterTodayMl,
   getWeeklyFastCompletion,
+  localResetConfirmSpec,
   migrateAppState,
+  resetLocalAppState,
   stampState,
 } from './utils';
 import {
@@ -152,6 +155,9 @@ export const AppShell = () => {
   const [authBusy, setAuthBusy] = useState(false);
   const [syncStatus, setSyncStatus] = useState('Local-only mode.');
   const [cloudReady, setCloudReady] = useState(false);
+  const persistGenerationRef = useRef(0);
+  const persistStateRef = useRef(appState);
+  persistStateRef.current = appState;
 
   useEffect(() => {
     const load = async () => {
@@ -200,9 +206,24 @@ export const AppShell = () => {
       return;
     }
 
-    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(appState)).catch((error) => {
-      console.warn('Unable to persist app state', error);
-    });
+    const generation = persistGenerationRef.current;
+
+    AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(persistStateRef.current))
+      .catch((error) => {
+        console.warn('Unable to persist app state', error);
+      })
+      .then(() => {
+        if (generation === persistGenerationRef.current) {
+          return;
+        }
+
+        return AsyncStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify(persistStateRef.current),
+        ).catch((error) => {
+          console.warn('Unable to persist app state', error);
+        });
+      });
   }, [appState, ready]);
 
   useEffect(() => {
@@ -754,6 +775,21 @@ export const AppShell = () => {
     }
   };
 
+  const handleClearLocalData = () => {
+    confirmDestructiveEdit(localResetConfirmSpec(), () => {
+      const next = createDefaultAppState();
+      persistStateRef.current = next;
+      persistGenerationRef.current += 1;
+      setAppState(next);
+      setSelectedTarget(next.settings.defaultFastGoalHours);
+      setSyncStatus('Local data on this device was reset.');
+      pulseSuccess();
+      void resetLocalAppState(AsyncStorage, next).catch((error) => {
+        console.warn('Unable to reset local data', error);
+      });
+    });
+  };
+
   if (!ready) {
     return (
       <SafeAreaView style={styles.loadingScreen}>
@@ -935,6 +971,7 @@ export const AppShell = () => {
               onPullSync={handlePullSync}
               onExportBackup={handleExportBackup}
               onImportBackup={handleImportBackup}
+              onClearLocalData={handleClearLocalData}
               onSaveSettings={handleSaveSettings}
             />
           )}

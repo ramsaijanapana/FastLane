@@ -57,6 +57,7 @@ type SettingsScreenProps = {
   onPullSync: () => Promise<void>;
   onExportBackup: () => Promise<void>;
   onImportBackup: () => Promise<void>;
+  onClearLocalData: () => void;
   onSaveSettings: (settings: UserSettings) => Promise<void>;
 };
 
@@ -91,6 +92,7 @@ export const SettingsScreen = ({
   onPullSync,
   onExportBackup,
   onImportBackup,
+  onClearLocalData,
   onSaveSettings,
 }: SettingsScreenProps) => {
   const { theme: palette, setThemeKey: previewThemeKey } = useTheme();
@@ -340,6 +342,11 @@ export const SettingsScreen = ({
                   label="Import Backup"
                   onPress={onImportBackup}
                   tone="secondary"
+                />
+                <ActionButton
+                  label="Clear data on this device"
+                  onPress={onClearLocalData}
+                  tone="danger"
                 />
               </View>
               {shouldShowApiEndpoint(cloudAccountsEnabled) ? (
