@@ -1,54 +1,59 @@
 # Fastlane
 
-Fastlane is a single-codebase Expo app for iPhone, Android, and web. It now includes local auth + sync, native reminder support, backup import/export, hydration tracking, weekly insights, and a lightweight progression loop with XP, streaks, quests, and badges.
+Fastlane is a single-codebase Expo app for iPhone, Android, and web. **This branch is a local-first / no-account store-binary attempt.** Tracking is authored to persist on-device with AsyncStorage. **Cloud accounts, sync, and Google/Facebook sign-in are deferred code paths and are not offered in v1** (`cloudAccountsEnabled === false`). Open Food Facts network lookup is also off in production (`openFoodFactsLookupEnabled === false`).
+
+Fastlane is **not** publish-ready.
 
 ## What is included
+
+Source-authored product on this branch (not a runtime or store proof):
 
 - Cross-platform React Native app with web support
 - Live fasting timer with target presets
 - Food logging that automatically closes an active fast
 - Meal edit/delete flows and editable fast history
 - Hydration logging with daily water goals
-- Dashboard, journal, insights, and settings tabs
-- Local auth and cloud-style sync through the included backend
-- Google and Facebook sign-in routed through the included backend
-- Single-origin production web hosting through the Node server
-- Secure token storage on native platforms
-- Reminder scheduling with Expo Notifications
-- Backup export/import using native file-sharing flows
+- Dashboard, Journal, Insights, and Settings tabs (tab label is **Settings**; status **On device**; Settings chip **Device**)
+- Backup export/import using native file-sharing flows (import overwrite is confirmed)
 - Fasting stage timeline with encouragement copy
 - XP, streak, quests, badge-based gamification, and weekly targets
-- Local persistence with AsyncStorage
-- Jest test coverage for core utility logic
+- Local persistence with AsyncStorage key `fastlane-state-v2`
+- Camera scan entry that fills the meal locally for review (lookup does not call Open Food Facts when the production flag is false)
+- Confirmed Settings action **Clear data on this device** (Task 9): overwrite current storage, drop legacy `fastlane-state-v1`, then cancel the authored reminder schedule. Runtime/device proof of that cancel is queued.
+
+Account, OAuth, and Express sync code remain in the tree but are capability-gated off. Settings copy: **Tracking stays on this device. Cloud sync is not offered.**
+
+Secure-store auth helpers remain for a later cloud phase; v1 boot clears a stored session and does not hydrate it.
+
+Daily reminders are authored for iPhone and Android only. Web Settings does not offer Reminder On. Native schedule/cancel is source-authored (`Fastlane reminder`); device QA is queued.
+
+In-app disclaimer strings (exact source copy):
+
+- `FastLane provides general wellness information and is not medical advice.`
+- `Calorie estimates are approximate and are not nutrition advice.`
+
+Privacy Policy / Terms of Use slots exist in `src/config/legalLinks.ts` and are **empty** (`privacyPolicyUrl = ''`, `termsOfUseUrl = ''`). Settings shows no Legal chrome until a human U1 HTTPS URL is supplied. This repo does not invent that URL.
+
+Jest files exist under `__tests__/` for capabilities, cloud predicates, disclaimers, barcode gate, reminders, destructive confirm, legal slots, and local reset. **They have not been executed in this worktree** (`node_modules` absent; disk gate closed).
 
 ## Run locally
 
+These are the commands after a machine has Node 18+ and enough free disk to install. **Install, test, and typecheck are queued** behind ≥60 GiB free disk. This recovery worktree has not run them.
+
 1. Install Node.js 18 or newer.
-2. Install dependencies:
+2. Install dependencies (queued here):
 
 ```bash
 npm install
 ```
 
-3. Copy environment defaults:
-
-```bash
-copy .env.example .env
-```
-
-4. Start the included backend:
-
-```bash
-npm run server
-```
-
-5. Start the Expo app:
+3. Start the Expo app (do not start the backend to use the local-first UI; cloud chrome is off):
 
 ```bash
 npm run start
 ```
 
-6. Launch a platform:
+4. Launch a platform (queued; no simulator, emulator, or device run is claimed here):
 
 ```bash
 npm run android
@@ -56,28 +61,31 @@ npm run ios
 npm run web
 ```
 
-7. Run automated tests:
+5. Queued checks (not passed in this worktree):
 
 ```bash
+npm run typecheck
 npm test
+npm run build:web
 ```
 
-## Production web hosting
+`server/` is leftover deferred cloud. Do not require `npm run server` for v1. Optional leftover `.env.example` names exist for a later cloud phase; they do not enable Sign In in production.
 
-Fastlane can now be deployed as a single HTTPS web application: the Node server serves the built Expo web app from `dist`, exposes the API on the same origin, and keeps OAuth callbacks on the same domain. That avoids permissive cross-origin production setups.
+## Leftover hosted-auth scaffolding (not the v1 store backend)
 
-### Starter deployment stack
+These files remain in the tree as **deferred / non-v1** hosted-auth scaffolding. They are not shipped capability and are not Fastlane’s production API:
 
-This repo is set up for the lowest-friction starter stack that matches the current architecture:
+- `Dockerfile`, `.dockerignore`
+- `fly.toml`
+- `render.yaml`
+- `.github/workflows/deploy-web.yml`
+- `server/index.js`
 
-- Web: Fly.io single-machine Docker deploy with a mounted volume for `server/data`
-- Mobile builds: Expo EAS Build
-- Mobile submission: Expo EAS Submit
-- CI/CD: GitHub Actions in `.github/workflows`
+Do not treat a Fly or Render URL as Fastlane’s production API. This README does not list a public hosted URL.
 
-This is intentionally simple to start with. It avoids a backend rewrite, works with the current Express server, and keeps one deployment path for the full web app instead of splitting frontend and API across separate services.
+The Express app can still serve a web `dist` and expose the old auth API on one origin. That path is leftover cloud, not v1. Persistence on that server is a file-backed JSON store. It is **not** a reason to host accounts.
 
-### Build and run locally in production mode
+### Optional leftover commands (deferred cloud only)
 
 ```bash
 npm run build:web
@@ -85,160 +93,44 @@ set NODE_ENV=production
 set SERVE_WEB_DIST=1
 set ENFORCE_HTTPS=0
 set TRUST_PROXY=0
-set OAUTH_PUBLIC_BASE_URL=https://your-domain.example
-set ALLOWED_WEB_ORIGINS=https://your-domain.example
 npm run start:prod
 ```
-
-### Docker
-
-The repo now includes a production `Dockerfile` and `.dockerignore`.
 
 ```bash
 docker build -t fastlane .
 docker run --env-file .env -p 8080:8080 -v fastlane_data:/app/server/data fastlane
 ```
 
-### Fly.io
+Fly / Render / GitHub Actions recipes that set OAuth secrets or deploy when `main` changes are leftover. Enabling them is human/ops work (U5 / U7), not a v1 setup step.
 
-The repo includes [`fly.toml`](./fly.toml) for a single-machine deployment with HTTPS and a mounted data volume:
+## iOS and Android deployment scaffolding
 
-```bash
-fly launch --no-deploy
-fly volumes create fastlane_data --size 1 --region iad
-fly secrets set FASTLANE_JWT_SECRET=... OAUTH_PUBLIC_BASE_URL=https://your-app.fly.dev GOOGLE_OAUTH_CLIENT_ID=... GOOGLE_OAUTH_CLIENT_SECRET=... FACEBOOK_APP_ID=... FACEBOOK_APP_SECRET=... ALLOWED_WEB_ORIGINS=https://your-app.fly.dev
-fly deploy
-```
-
-### GitHub Actions web deploy
-
-The workflow in `.github/workflows/deploy-web.yml` will deploy to Fly when `main` changes or when you trigger it manually. It expects this repository secret:
-
-- `FLY_API_TOKEN`
-
-Store the runtime configuration on Fly with `fly secrets set ...` instead of committing production secrets into the repo.
-
-### Render quick start
-
-For the fastest free public URL, the repo now includes [`render.yaml`](./render.yaml) for a Docker-based Render web service.
-
-1. Push this repo to GitHub.
-2. In Render, click `New` -> `Blueprint`.
-3. Connect the GitHub repo and deploy the Blueprint.
-4. Wait for the service `fastlane-fasting-tracker-web` to finish building.
-5. Open:
-
-```text
-https://fastlane-fasting-tracker-web.onrender.com
-https://fastlane-fasting-tracker-web.onrender.com/health
-```
-
-Important limits of the free Render path:
-
-- Render says free web services spin down after 15 minutes idle.
-- Render also says local filesystem changes are lost on redeploy, restart, or spin-down.
-- This app currently stores auth/sync data locally on disk, so the free Render deployment is suitable for public testing, not durable production data.
-
-If you later rename the Render service or attach a custom domain, update these env vars in the Render dashboard and redeploy:
-
-```text
-OAUTH_PUBLIC_BASE_URL
-ALLOWED_WEB_ORIGINS
-```
-
-## iOS and Android deployment
-
-The repo now includes GitHub Actions workflows and EAS build profiles for native deployment:
+EAS and GitHub mobile workflows exist as scaffolding only:
 
 - `.github/workflows/mobile-preview.yml`
-  Runs internal preview builds for Android and iOS using the `preview` EAS profile.
 - `.github/workflows/mobile-release.yml`
-  Runs a manual production build for Android or iOS and can optionally auto-submit with EAS Submit.
-- `eas.json`
-  Defines `development`, `preview`, and `production` build profiles.
+- `eas.json` (`development`, `preview`, `production` profiles)
 
-### Required setup before native releases
+**No EAS project id, signing identity, or store credentials are in this checkout.** Preview/production EAS commands are not claimed run. Builds, simulators, devices, signing, and store listing remain queued.
 
-1. Create or log in to your Expo account.
-2. Run `eas login`.
-3. Run your first `eas build` or `eas build:configure` so Expo links the project to EAS.
-4. Add the required repository secret for CI:
+`app.json` records bundle id `com.fastlane.tracker`. That identifier is not proof of App Store / Play uniqueness or enrollment.
 
-```text
-EXPO_TOKEN
-```
+Apple allows free local on-device testing, but App Store distribution requires the paid Apple Developer Program. That program is **not** set up by this branch.
 
-### Native build commands
+## Deferred Google and Facebook login
 
-```bash
-npx eas-cli build --platform android --profile preview
-npx eas-cli build --platform ios --profile preview
-npx eas-cli build --platform android --profile production
-npx eas-cli build --platform ios --profile production
-```
+OAuth env names remain in `.env.example`. Production UI does not offer Google or Facebook. Enabling them is a later phase (U5) after an HTTPS API, account deletion, durable storage, and legal authority (`src/config/releaseCapabilities.ts`). Do not register callback URLs as a v1 task.
 
-### Store submission notes
+## Deferred Express security model
 
-- Android requires one manual upload to Google Play at least once before fully automated submissions work.
-- iOS App Store submission requires an Apple Developer account and App Store Connect configuration.
-- Preview builds are the cheapest path to start testing on devices before store release.
-
-## Google and Facebook login
-
-Fastlane now supports Google and Facebook sign-in through the included Node backend. The app opens the provider login in a browser, the backend completes the OAuth exchange, and the app then receives a normal Fastlane session for sync.
-
-1. Copy `.env.example` to `.env`.
-2. Set these variables:
-
-```bash
-EXPO_PUBLIC_API_URL=http://localhost:4000
-OAUTH_PUBLIC_BASE_URL=http://localhost:4000
-ALLOWED_WEB_ORIGINS=http://localhost:19006
-GOOGLE_OAUTH_CLIENT_ID=your-google-web-client-id
-GOOGLE_OAUTH_CLIENT_SECRET=your-google-web-client-secret
-FACEBOOK_APP_ID=your-facebook-app-id
-FACEBOOK_APP_SECRET=your-facebook-app-secret
-```
-
-3. Register these callback URLs with the providers:
-
-```text
-Google:   {OAUTH_PUBLIC_BASE_URL}/auth/oauth/google/callback
-Facebook: {OAUTH_PUBLIC_BASE_URL}/auth/oauth/facebook/callback
-```
-
-4. For a hosted web app, register your production HTTPS origin in both providers and set `ALLOWED_WEB_ORIGINS` to the same HTTPS origin.
-5. Keep the Expo app scheme as `fastlane` so the backend can hand control back to the mobile app after login.
-
-### Enabling Google and Facebook after the first Render deploy
-
-Once the Render URL is live, add these environment variables in the Render dashboard:
-
-```text
-GOOGLE_OAUTH_CLIENT_ID
-GOOGLE_OAUTH_CLIENT_SECRET
-FACEBOOK_APP_ID
-FACEBOOK_APP_SECRET
-```
-
-Then register the live callback URLs with each provider and redeploy the service.
-
-## Security model
-
-- Production startup now refuses to run with the default JWT secret.
-- JWTs are signed with issuer and audience claims and verified on every authenticated API request.
-- The server enables security headers, HSTS in production, compression, JSON size limits, and custom 404/error responses.
-- Auth and sync endpoints are rate-limited in memory for a single-machine deployment.
-- The web build is served from the same origin as the API to reduce CORS exposure.
-- Checked-in runtime data was removed from version control; `server/data/db.json` is created at runtime instead.
+JWT refusal of a default secret, Helmet, HSTS, compression, rate limits, and same-origin web serving describe the **deferred Express server**, not v1 client behavior. v1 does not expose Sign In / Register / Pull / Push.
 
 ## Notes
 
-- The fasting stages are framed as common milestones, not medical advice.
-- For local web development, the default backend URL is `http://localhost:4000`.
-- For hosted web deployments, `EXPO_PUBLIC_API_URL` can be omitted and the app will use the current site origin automatically.
-- For physical devices, social login needs the backend to be reachable by Google and Facebook. Use a public HTTPS URL or a tunnel, then set `OAUTH_PUBLIC_BASE_URL` to that public backend URL.
-- For the simplest physical-device setup, point both `EXPO_PUBLIC_API_URL` and `OAUTH_PUBLIC_BASE_URL` at the same public HTTPS backend URL.
-- The current persistence layer is a file-backed JSON store intended for a single-machine deployment. For multi-instance or high-availability production, move persistence to a managed database before scaling out.
-- Native release config is included through `app.json`, generated assets in `assets/`, and `eas.json`.
-- Apple allows free local on-device testing, but App Store distribution requires the paid Apple Developer Program.
+- The fasting stages are framed as common milestones, not medical advice. That matches the in-app `medicalDisclaimer`. In-app strings are a honesty floor, not clinician or store approval (U3 remains open).
+- Default settings in source: display name `Tracker`, 16h fast goal, reminders off, reminder hour 19.
+- Camera scan UI and the `expo-camera` plugin remain; network product lookup is a second, currently false flag.
+- Native release config files (`app.json`, `assets/`, `eas.json`) are present as scaffolding.
+- Post-code gates remain closed: install, Jest/tsc, Expo, native archives, sequential device QA, and human U1/U2/U3/signing/listings.
+
+Fastlane is **not** publish-ready until those gates complete.
