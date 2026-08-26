@@ -787,6 +787,11 @@ export const AppShell = () => {
       void resetLocalAppState(AsyncStorage, next).catch((error) => {
         console.warn('Unable to reset local data', error);
       });
+      void syncReminderSchedule(false, next.settings.reminderHour).catch(
+        (error) => {
+          console.warn('Unable to reset reminder schedule', error);
+        },
+      );
     });
   };
 

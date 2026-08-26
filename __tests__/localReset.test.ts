@@ -1,4 +1,8 @@
-import { DEFAULT_SETTINGS, STORAGE_KEY } from '../src/constants';
+import {
+  DEFAULT_SETTINGS,
+  LEGACY_STORAGE_KEY,
+  STORAGE_KEY,
+} from '../src/constants';
 import {
   confirmDestructiveEdit,
   createDestructiveConfirmButtons,
@@ -104,13 +108,19 @@ describe('local reset confirmation', () => {
       xp: 42,
       settings: { displayName: 'Ada', themeKey: 'ocean' },
     });
-    const storage = createMemoryStorage({ [STORAGE_KEY]: dirty });
+    const legacyDirty = JSON.stringify({ xp: 7, settings: { displayName: 'V1' } });
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: dirty,
+      [LEGACY_STORAGE_KEY]: legacyDirty,
+    });
     let resets = 0;
+    let reminderSideEffects = 0;
 
     const buttons = createDestructiveConfirmButtons(
       localResetConfirmSpec(),
       () => {
         resets += 1;
+        reminderSideEffects += 1;
         void resetLocalAppState(storage);
       },
     );
@@ -121,13 +131,19 @@ describe('local reset confirmation', () => {
 
     expect(cancel?.text).toBe('Cancel');
     expect(resets).toBe(0);
+    expect(reminderSideEffects).toBe(0);
     expect(storage.calls).toEqual([]);
     expect(storage.store[STORAGE_KEY]).toBe(dirty);
+    expect(storage.store[LEGACY_STORAGE_KEY]).toBe(legacyDirty);
   });
 
   it('reuses Task 7 confirmation so confirm owns a single local reset', async () => {
     const dirty = JSON.stringify({ xp: 99, meals: [{ id: 'm1' }] });
-    const storage = createMemoryStorage({ [STORAGE_KEY]: dirty });
+    const legacyDirty = JSON.stringify({ xp: 3, meals: [{ id: 'legacy' }] });
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: dirty,
+      [LEGACY_STORAGE_KEY]: legacyDirty,
+    });
     const next = createDefaultAppState(1_700_000_000_000);
     let presentedTitle = '';
     let presentedButtons: Array<{
@@ -136,10 +152,12 @@ describe('local reset confirmation', () => {
       onPress?: () => void;
     }> = [];
     let finished: Promise<unknown> | undefined;
+    let reminderSideEffects = 0;
 
     confirmDestructiveEdit(
       localResetConfirmSpec(),
       () => {
+        reminderSideEffects += 1;
         finished = resetLocalAppState(storage, next);
       },
       (title, _message, buttons) => {
@@ -150,11 +168,15 @@ describe('local reset confirmation', () => {
 
     expect(presentedTitle).toBe('Clear data on this device?');
     expect(storage.store[STORAGE_KEY]).toBe(dirty);
+    expect(storage.store[LEGACY_STORAGE_KEY]).toBe(legacyDirty);
     expect(finished).toBeUndefined();
+    expect(reminderSideEffects).toBe(0);
 
     presentedButtons.find((button) => button.style === 'cancel')?.onPress?.();
     expect(storage.store[STORAGE_KEY]).toBe(dirty);
+    expect(storage.store[LEGACY_STORAGE_KEY]).toBe(legacyDirty);
     expect(storage.calls).toEqual([]);
+    expect(reminderSideEffects).toBe(0);
 
     const confirm = presentedButtons.find(
       (button) => button.style === 'destructive',
@@ -166,11 +188,12 @@ describe('local reset confirmation', () => {
     await finished;
 
     expect(JSON.parse(storage.store[STORAGE_KEY])).toEqual(next);
+    expect(storage.store[LEGACY_STORAGE_KEY]).toBeUndefined();
   });
 });
 
 describe('resetLocalAppState', () => {
-  it('writes a fresh default payload as the last STORAGE_KEY mutation', async () => {
+  it('overwrites STORAGE_KEY before removing LEGACY_STORAGE_KEY', async () => {
     const dirty = JSON.stringify({
       xp: 80,
       settings: {
@@ -180,18 +203,40 @@ describe('resetLocalAppState', () => {
       },
       meals: [{ id: 'm1', name: 'Kept', timestamp: 1 }],
     });
-    const storage = createMemoryStorage({ [STORAGE_KEY]: dirty });
+    const legacyDirty = JSON.stringify({
+      xp: 11,
+      settings: { displayName: 'Legacy Ada' },
+    });
+    const storage = createMemoryStorage({
+      [STORAGE_KEY]: dirty,
+      [LEGACY_STORAGE_KEY]: legacyDirty,
+    });
     const next = createDefaultAppState(1_700_000_000_000);
+    const payload = JSON.stringify(next);
 
     const result = await resetLocalAppState(storage, next);
 
     expect(result).toEqual(next);
-    expect(storage.calls[0]).toEqual(['removeItem', STORAGE_KEY]);
-    expect(storage.calls.at(-1)?.[0]).toBe('setItem');
-    expect(storage.calls.at(-1)?.[1]).toBe(STORAGE_KEY);
-    expect(storage.calls.some((call) => call[1] !== STORAGE_KEY)).toBe(false);
-    expect(JSON.parse(String(storage.calls.at(-1)?.[2]))).toEqual(next);
+    expect(storage.calls[0]).toEqual(['setItem', STORAGE_KEY, payload]);
+    expect(storage.calls[1]).toEqual(['removeItem', LEGACY_STORAGE_KEY]);
+    expect(storage.calls).toHaveLength(2);
+    expect(
+      storage.calls.some(
+        (call) => call[0] === 'removeItem' && call[1] === STORAGE_KEY,
+      ),
+    ).toBe(false);
+    expect(
+      storage.calls.findIndex(
+        (call) => call[0] === 'setItem' && call[1] === STORAGE_KEY,
+      ),
+    ).toBeLessThan(
+      storage.calls.findIndex(
+        (call) => call[0] === 'removeItem' && call[1] === LEGACY_STORAGE_KEY,
+      ),
+    );
+    expect(JSON.parse(String(storage.calls[0]?.[2]))).toEqual(next);
     expect(JSON.parse(storage.store[STORAGE_KEY])).toEqual(next);
+    expect(storage.store[LEGACY_STORAGE_KEY]).toBeUndefined();
     expect(JSON.parse(storage.store[STORAGE_KEY]).settings).toEqual(
       DEFAULT_SETTINGS,
     );
@@ -204,5 +249,40 @@ describe('resetLocalAppState', () => {
     expect(JSON.parse(storage.store[STORAGE_KEY]).meals).toEqual([]);
     expect(JSON.parse(storage.store[STORAGE_KEY]).xp).toBe(0);
     expect(storage.store[STORAGE_KEY]).not.toMatch(/token/i);
+  });
+
+  it('does not delete legacy or the current key when the current write fails', async () => {
+    const dirty = JSON.stringify({ xp: 80, settings: { displayName: 'Ada' } });
+    const legacyDirty = JSON.stringify({ xp: 11, settings: { displayName: 'V1' } });
+    const store: Record<string, string> = {
+      [STORAGE_KEY]: dirty,
+      [LEGACY_STORAGE_KEY]: legacyDirty,
+    };
+    const calls: Array<[string, string, string?]> = [];
+    const storage = {
+      store,
+      calls,
+      async removeItem(key: string) {
+        calls.push(['removeItem', key]);
+        delete store[key];
+      },
+      async setItem(key: string, value: string) {
+        calls.push(['setItem', key, value]);
+        throw new Error('write failed');
+      },
+    };
+    const next = createDefaultAppState(1_700_000_000_000);
+
+    await expect(resetLocalAppState(storage, next)).rejects.toThrow(
+      'write failed',
+    );
+
+    expect(calls[0]).toEqual(['setItem', STORAGE_KEY, JSON.stringify(next)]);
+    expect(calls.some((call) => call[0] === 'removeItem')).toBe(false);
+    expect(
+      calls.some((call) => call[0] === 'removeItem' && call[1] === STORAGE_KEY),
+    ).toBe(false);
+    expect(store[STORAGE_KEY]).toBe(dirty);
+    expect(store[LEGACY_STORAGE_KEY]).toBe(legacyDirty);
   });
 });

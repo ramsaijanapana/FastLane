@@ -2,6 +2,7 @@ import {
   DEFAULT_SETTINGS,
   DEFAULT_STATE,
   FASTING_STAGES,
+  LEGACY_STORAGE_KEY,
   STORAGE_KEY,
   TARGET_OPTIONS,
 } from './constants';
@@ -565,7 +566,7 @@ export const resetLocalAppState = async (
   nextState: AppState = createDefaultAppState(),
 ): Promise<AppState> => {
   const payload = JSON.stringify(nextState);
-  await storage.removeItem(STORAGE_KEY);
   await storage.setItem(STORAGE_KEY, payload);
+  await storage.removeItem(LEGACY_STORAGE_KEY);
   return nextState;
 };
