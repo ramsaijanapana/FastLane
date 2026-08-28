@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -70,6 +71,11 @@ import {
 } from './services/destructiveConfirm';
 import { pulsePrimary, pulseSuccess } from './services/haptics';
 import { syncReminderSchedule } from './services/notifications';
+import {
+  beginDestructiveLocalWrite,
+  reminderScheduleForImportedSettings,
+  stalePersistMustRewrite,
+} from './services/localOverwrite';
 import { cloudAccountsEnabled } from './config/releaseCapabilities';
 import {
   deviceStatusLabel,
@@ -213,7 +219,7 @@ export const AppShell = () => {
         console.warn('Unable to persist app state', error);
       })
       .then(() => {
-        if (generation === persistGenerationRef.current) {
+        if (!stalePersistMustRewrite(generation, persistGenerationRef.current)) {
           return;
         }
 
@@ -762,13 +768,25 @@ export const AppShell = () => {
 
       const importedState = migrateAppState(raw);
       confirmDestructiveEdit(backupImportConfirmSpec(), () => {
-        setAppState(importedState);
+        const next = beginDestructiveLocalWrite(
+          persistStateRef,
+          persistGenerationRef,
+          importedState,
+        );
+        setAppState(next);
         setSelectedTarget(
-          importedState.activeFast?.targetHours ??
-            importedState.settings.defaultFastGoalHours,
+          next.activeFast?.targetHours ?? next.settings.defaultFastGoalHours,
         );
         setSyncStatus('Backup imported into local state.');
         pulseSuccess();
+        const schedule = reminderScheduleForImportedSettings(
+          next.settings.remindersEnabled,
+          next.settings.reminderHour,
+          Platform.OS,
+        );
+        void syncReminderSchedule(schedule.enabled, schedule.hour).catch((error) => {
+          console.warn('Unable to apply imported reminder schedule', error);
+        });
       });
     } catch (error) {
       setSyncStatus(`Import failed: ${String(error)}`);
@@ -777,9 +795,11 @@ export const AppShell = () => {
 
   const handleClearLocalData = () => {
     confirmDestructiveEdit(localResetConfirmSpec(), () => {
-      const next = createDefaultAppState();
-      persistStateRef.current = next;
-      persistGenerationRef.current += 1;
+      const next = beginDestructiveLocalWrite(
+        persistStateRef,
+        persistGenerationRef,
+        createDefaultAppState(),
+      );
       setAppState(next);
       setSelectedTarget(next.settings.defaultFastGoalHours);
       setSyncStatus('Local data on this device was reset.');
