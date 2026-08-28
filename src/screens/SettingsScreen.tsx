@@ -29,6 +29,7 @@ import {
   persistableRemindersEnabled,
   remindersAvailableOnThisPlatform,
   remindersUnsupportedCopy,
+  REMINDER_HOUR_OPTIONS,
 } from '../config/remindersSupport';
 import { resolveTheme, themeOptions, ThemePalette, useTheme } from '../theme';
 import type {
@@ -468,7 +469,7 @@ export const SettingsScreen = ({
               </View>
               {remindersSupported && effectiveRemindersEnabled ? (
                 <View style={styles.row}>
-                  {[8, 12, 18, 21].map((hour) => (
+                  {REMINDER_HOUR_OPTIONS.map((hour) => (
                     <ChipButton
                       key={hour}
                       label={`${hour}:00`}

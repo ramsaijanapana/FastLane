@@ -1,7 +1,9 @@
+import { DEFAULT_SETTINGS } from '../src/constants';
 import {
   persistableRemindersEnabled,
   remindersAvailableOnThisPlatform,
   remindersUnsupportedCopy,
+  REMINDER_HOUR_OPTIONS,
 } from '../src/config/remindersSupport';
 import {
   ensureReminderPermissions,
@@ -53,5 +55,13 @@ describe('web notification functions', () => {
     });
     await expect(syncReminderSchedule(true, 8)).resolves.toBe(false);
     await expect(syncReminderSchedule(false, 12)).resolves.toBe(true);
+  });
+});
+
+describe('REMINDER_HOUR_OPTIONS', () => {
+  it('includes the default reminder hour so On+Save can select the scheduled hour', () => {
+    expect(REMINDER_HOUR_OPTIONS).toEqual([8, 12, 18, 19, 21]);
+    expect(REMINDER_HOUR_OPTIONS).toContain(DEFAULT_SETTINGS.reminderHour);
+    expect(DEFAULT_SETTINGS.reminderHour).toBe(19);
   });
 });

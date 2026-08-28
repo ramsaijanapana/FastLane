@@ -7,6 +7,8 @@
 export const remindersUnsupportedCopy =
   'Reminders are available on iPhone and Android only.';
 
+export const REMINDER_HOUR_OPTIONS = [8, 12, 18, 19, 21] as const;
+
 export function remindersAvailableOnThisPlatform(platform: string): boolean {
   return platform === 'ios' || platform === 'android';
 }
